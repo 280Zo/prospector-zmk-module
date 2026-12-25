@@ -177,7 +177,9 @@ static void avatar_pixel_art_draw_cb(lv_event_t *e) {
                 continue;
             }
 
-            if (run_color != AVATAR_PIXEL_ART_TRANSPARENT) {
+            /* A 4-bit pixel can hold a value the palette has no entry for; skip it too. */
+            if (run_color != AVATAR_PIXEL_ART_TRANSPARENT &&
+                run_color < AVATAR_PIXEL_ART_COLOR_COUNT) {
                 lv_area_t area = {
                     .x1 = obj_coords.x1 + run_x * AVATAR_PIXEL_ART_SCALE,
                     .y1 = obj_coords.y1 + y * AVATAR_PIXEL_ART_SCALE,
