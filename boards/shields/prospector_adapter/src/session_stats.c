@@ -102,9 +102,26 @@ static uint64_t isqrt64(uint64_t value) {
     return root;
 }
 
+/* One event counts as at most a 16-bit delta and one report as at most 2^20 counts per axis.
+ * Adding an event then cannot overflow, and dx * dx + dy * dy is at most 2^41, so the << 16
+ * in the distance keeps every bit. */
+#define SESSION_MOTION_EVENT_MIN  (-32768)
+#define SESSION_MOTION_EVENT_MAX  32767
+#define SESSION_MOTION_REPORT_MAX 1048576
+
 static struct {
     int32_t dx, dy;
 } pending_motion[2];
+
+static int32_t add_motion(int32_t pending, int32_t value) {
+    value = value < SESSION_MOTION_EVENT_MIN   ? SESSION_MOTION_EVENT_MIN
+            : value > SESSION_MOTION_EVENT_MAX ? SESSION_MOTION_EVENT_MAX
+                                               : value;
+    pending += value;
+    return pending < -SESSION_MOTION_REPORT_MAX  ? -SESSION_MOTION_REPORT_MAX
+           : pending > SESSION_MOTION_REPORT_MAX ? SESSION_MOTION_REPORT_MAX
+                                                 : pending;
+}
 
 void prospector_session_stats_note_motion(uint8_t device, uint16_t type, uint16_t code,
                                           int32_t value, bool sync) {
@@ -112,9 +129,9 @@ void prospector_session_stats_note_motion(uint8_t device, uint16_t type, uint16_
         return;
     k_mutex_lock(&session_stats_lock, K_FOREVER);
     if (code == INPUT_REL_X)
-        pending_motion[device].dx += value;
+        pending_motion[device].dx = add_motion(pending_motion[device].dx, value);
     else if (code == INPUT_REL_Y)
-        pending_motion[device].dy += value;
+        pending_motion[device].dy = add_motion(pending_motion[device].dy, value);
     if (sync && (pending_motion[device].dx != 0 || pending_motion[device].dy != 0)) {
         int64_t dx = pending_motion[device].dx, dy = pending_motion[device].dy;
         uint64_t step = isqrt64((uint64_t)(dx * dx + dy * dy) << 16);
