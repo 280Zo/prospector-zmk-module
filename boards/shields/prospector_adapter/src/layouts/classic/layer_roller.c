@@ -1,5 +1,8 @@
 #include "layer_roller.h"
 
+#include <zephyr/logging/log.h>
+LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
+
 #include <zmk/display.h>
 #include <zmk/events/layer_state_changed.h>
 #include <zmk/event_manager.h>
@@ -41,25 +44,30 @@ int zmk_widget_layer_roller_init(struct zmk_widget_layer_roller *widget, lv_obj_
     widget->obj = lv_roller_create(parent);
 
     layer_names_buffer[0] = '\0';
-    char *ptr = layer_names_buffer;
+    size_t used = 0;
 
     for (int i = 0; i < ZMK_KEYMAP_LAYERS_LEN; i++) {
         const char *layer_name = zmk_keymap_layer_name(zmk_keymap_layer_index_to_id(i));
         if (layer_name) {
-            if (i > 0) {
-                strcat(ptr, "\n");
-                ptr += strlen(ptr);
+            char *entry = layer_names_buffer + used;
+            size_t remaining = sizeof(layer_names_buffer) - used;
+            const char *separator = i > 0 ? "\n" : "";
+            int len;
+
+            if (*layer_name) {
+                len = snprintf(entry, remaining, "%s%s", separator, layer_name);
+            } else {
+                len = snprintf(entry, remaining, "%s%d", separator, i);
             }
 
-            if (layer_name && *layer_name) {
-                strcat(ptr, layer_name);
-                ptr += strlen(layer_name);
-            } else {
-                char index_str[12];
-                snprintf(index_str, sizeof(index_str), "%d", i);
-                strcat(ptr, index_str);
-                ptr += strlen(index_str);
+            if (len < 0 || (size_t)len >= remaining) {
+                /* Drop the cut-off entry so the list ends on a whole layer name. */
+                *entry = '\0';
+                LOG_WRN("Layer list is full; layers from %d on are not shown", i);
+                break;
             }
+
+            used += len;
         }
     }
 
