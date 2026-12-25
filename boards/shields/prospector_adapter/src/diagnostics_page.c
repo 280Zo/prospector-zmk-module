@@ -303,7 +303,8 @@ static void format_drops(char *out, size_t size, uint8_t row) {
     if (drops > DROPS_SHOWN_MAX) {
         snprintk(out, size, "%c9+", row == 0 ? 'L' : 'R');
     } else {
-        snprintk(out, size, "%c%d", row == 0 ? 'L' : 'R', (int)drops);
+        /* The count is never negative; saying so lets the compiler see that the text fits. */
+        snprintk(out, size, "%c%d", row == 0 ? 'L' : 'R', drops < 0 ? 0 : (int)drops);
     }
 }
 
