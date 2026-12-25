@@ -12,7 +12,7 @@
 
 #include "brightness_toast.h"
 
-LOG_MODULE_REGISTER(als, 4);
+LOG_MODULE_REGISTER(als, CONFIG_ZMK_LOG_LEVEL);
 
 static const struct device *pwm_leds_dev = DEVICE_DT_GET_ONE(pwm_leds);
 #define DISP_BL DT_NODE_CHILD_IDX(DT_NODELABEL(disp_bl))
@@ -252,6 +252,7 @@ bool prospector_brightness_get_ambient_light(int32_t *value) {
 #define FADE_THRESHOLD 10
 
 #define NORMAL_SAMPLE_SLEEP_MS 100
+#define FAILED_SAMPLE_SLEEP_MS 1000
 
 #define BURST_SAMPLE_SLEEP_MS 30
 #define BURST_SAMPLE_TIMEOUT 10
@@ -277,6 +278,29 @@ uint8_t map_light_to_pwm(int32_t sensor_reading) {
     return light_to_pwm[sensor_reading];
 }
 
+/* A run of failed reads logs its first error and its recovery, not every attempt. */
+static int read_light(const struct device *dev, struct sensor_value *intensity, bool *failing) {
+    int rc = sensor_sample_fetch(dev);
+
+    if (rc != 0) {
+        if (!*failing) {
+            LOG_ERR("sensor_sample_fetch failed: %d", rc);
+        }
+    } else {
+        rc = sensor_channel_get(dev, SENSOR_CHAN_LIGHT, intensity);
+        if (rc != 0 && !*failing) {
+            LOG_ERR("Cannot read ALS data: %d", rc);
+        }
+    }
+
+    if (rc == 0 && *failing) {
+        LOG_INF("Light sensor readings resumed");
+    }
+    *failing = rc != 0;
+
+    return rc;
+}
+
 extern void als_thread(void *d0, void *d1, void *d2) {
     ARG_UNUSED(d0);
     ARG_UNUSED(d1);
@@ -285,17 +309,21 @@ extern void als_thread(void *d0, void *d1, void *d2) {
     const struct device *dev;
     struct sensor_value intensity;
     uint8_t mapped_brightness;
+    bool read_failing = false;
 
     dev = DEVICE_DT_GET_ONE(avago_apds9960);
     if (!device_is_ready(dev)) {
-        printk("sensor: device not ready.\n");
+        /* Only Auto needs this thread. Brightness keys and the activity fade set the
+         * backlight themselves, and the light reading stays marked invalid. */
+        LOG_ERR("Light sensor is not ready; it will not be sampled");
+        return;
     }
 
     // led_set_brightness(pwm_leds_dev, DISP_BL, 100);
 
     while (1) {
 
-        k_msleep(NORMAL_SAMPLE_SLEEP_MS);
+        k_msleep(read_failing ? FAILED_SAMPLE_SLEEP_MS : NORMAL_SAMPLE_SLEEP_MS);
 
         uint8_t compare_brightness;
         bool active;
@@ -311,15 +339,7 @@ extern void als_thread(void *d0, void *d1, void *d2) {
             continue;
         }
 
-        int rc = sensor_sample_fetch(dev);
-        if (rc != 0) {
-            LOG_ERR("sensor_sample_fetch failed: %d", rc);
-            continue;
-        }
-
-        rc = sensor_channel_get(dev, SENSOR_CHAN_LIGHT, &intensity);
-        if (rc != 0) {
-            LOG_ERR("Cannot read ALS data: %d", rc);
+        if (read_light(dev, &intensity, &read_failing) != 0) {
             continue;
         }
 
@@ -341,15 +361,9 @@ extern void als_thread(void *d0, void *d1, void *d2) {
 
                 k_msleep(BURST_SAMPLE_SLEEP_MS);
 
-                rc = sensor_sample_fetch(dev);
-                if (rc != 0) {
-                    LOG_ERR("sensor_sample_fetch failed: %d", rc);
-                    continue;
-                }
-                rc = sensor_channel_get(dev, SENSOR_CHAN_LIGHT, &intensity);
-                if (rc != 0) {
-                    LOG_ERR("Cannot read ALS data: %d", rc);
-                    continue;
+                if (read_light(dev, &intensity, &read_failing) != 0) {
+                    /* The next attempt then waits the failed period, not the burst's. */
+                    break;
                 }
 
                 k_mutex_lock(&brightness_lock, K_FOREVER);
@@ -374,7 +388,7 @@ extern void als_thread(void *d0, void *d1, void *d2) {
                     integrator++;
                     // printk("integrator at: %d", integrator);
                     if (integrator >= BURST_SAMPLE_CONSECUTIVE) {
-                        rc = set_target_brightness(mapped_brightness, false);
+                        int rc = set_target_brightness(mapped_brightness, false);
                         if (rc != 0) {
                             LOG_ERR("Failed to fade brightness: %d", rc);
                         }
