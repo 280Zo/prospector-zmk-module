@@ -97,40 +97,90 @@ static void update_output_widget(struct zmk_widget_output *widget, uint8_t profi
     lv_obj_invalidate(widget->container);
 }
 
+static void apply_endpoint_changed(enum zmk_transport transport) {
+    active_transport = transport;
+
+    if (active_transport == ZMK_TRANSPORT_BLE) {
+        k_work_cancel_delayable(&profile_display_timeout_work);
+        zmk_widget_modifier_indicator_set_compact(true);
+    } else {
+        zmk_widget_modifier_indicator_set_compact(true);
+        k_work_reschedule_for_queue(zmk_display_work_q(), &profile_display_timeout_work,
+                                    PROFILE_DISPLAY_TIMEOUT);
+    }
+
+    struct zmk_widget_output *widget;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        update_output_widget(widget, active_profile_index);
+    }
+}
+
+static void apply_profile_changed(uint8_t profile_index) {
+    active_profile_index = profile_index;
+
+    zmk_widget_modifier_indicator_set_compact(true);
+    k_work_reschedule_for_queue(zmk_display_work_q(), &profile_display_timeout_work,
+                                PROFILE_DISPLAY_TIMEOUT);
+
+    struct zmk_widget_output *widget;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        update_output_widget(widget, active_profile_index);
+    }
+}
+
+/* ZMK raises these events on its own threads, but LVGL and the state above belong to the
+ * display queue. The listeners only record what they saw, and one work item applies it
+ * there. Each event keeps its own flag because the two are handled differently. */
+static struct {
+    enum zmk_transport transport;
+    uint8_t profile_index;
+    bool endpoint;
+    bool profile;
+} pending_events;
+static K_MUTEX_DEFINE(pending_events_lock);
+
+static void apply_pending_events(struct k_work *work) {
+    ARG_UNUSED(work);
+    k_mutex_lock(&pending_events_lock, K_FOREVER);
+    enum zmk_transport transport = pending_events.transport;
+    uint8_t profile_index = pending_events.profile_index;
+    bool endpoint = pending_events.endpoint;
+    bool profile = pending_events.profile;
+    pending_events.endpoint = false;
+    pending_events.profile = false;
+    k_mutex_unlock(&pending_events_lock);
+
+    if (endpoint) {
+        apply_endpoint_changed(transport);
+    }
+    if (profile) {
+        apply_profile_changed(profile_index);
+    }
+}
+
+static K_WORK_DEFINE(output_events_work, apply_pending_events);
+
 static int endpoint_changed_listener(const zmk_event_t *eh) {
     const struct zmk_endpoint_changed *event = as_zmk_endpoint_changed(eh);
-    if (event) {
+    if (zmk_display_is_initialized() && event) {
         struct zmk_endpoint_instance selected = zmk_endpoint_get_selected();
-        active_transport = selected.transport;
-
-        if (active_transport == ZMK_TRANSPORT_BLE) {
-            k_work_cancel_delayable(&profile_display_timeout_work);
-            zmk_widget_modifier_indicator_set_compact(true);
-        } else {
-            zmk_widget_modifier_indicator_set_compact(true);
-            k_work_reschedule(&profile_display_timeout_work, PROFILE_DISPLAY_TIMEOUT);
-        }
-
-        struct zmk_widget_output *widget;
-        SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
-            update_output_widget(widget, active_profile_index);
-        }
+        k_mutex_lock(&pending_events_lock, K_FOREVER);
+        pending_events.transport = selected.transport;
+        pending_events.endpoint = true;
+        k_mutex_unlock(&pending_events_lock);
+        k_work_submit_to_queue(zmk_display_work_q(), &output_events_work);
     }
     return ZMK_EV_EVENT_BUBBLE;
 }
 
 static int ble_active_profile_changed_listener(const zmk_event_t *eh) {
     const struct zmk_ble_active_profile_changed *event = as_zmk_ble_active_profile_changed(eh);
-    if (event) {
-        active_profile_index = event->index;
-
-        zmk_widget_modifier_indicator_set_compact(true);
-        k_work_reschedule(&profile_display_timeout_work, PROFILE_DISPLAY_TIMEOUT);
-
-        struct zmk_widget_output *widget;
-        SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
-            update_output_widget(widget, active_profile_index);
-        }
+    if (zmk_display_is_initialized() && event) {
+        k_mutex_lock(&pending_events_lock, K_FOREVER);
+        pending_events.profile_index = event->index;
+        pending_events.profile = true;
+        k_mutex_unlock(&pending_events_lock);
+        k_work_submit_to_queue(zmk_display_work_q(), &output_events_work);
     }
     return ZMK_EV_EVENT_BUBBLE;
 }
