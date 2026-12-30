@@ -234,17 +234,10 @@ Display - Both SKU: 24382 and SKU: 27057
 
 Display Touch
 
-> [!IMPORTANT]
-> The nice!nano touch SCL pin changed from the original wiring. Early builds
-> used `D21 / P0.31` for `TP_SCL`, but that pin proved unreliable on some cheaper
-> Pro Micro-compatible controller boards. Current firmware uses `D15 / P1.13`
-> for `TP_SCL`. If you already built Prospector with the original firmware and
-> want to update, you'll need to move the `TP_SCL` wire from `D21` to `D15`.
-
 | Signal Name | nice!nano Pin | nice!nano GPIO | XIAO Pin | XIAO GPIO | Function | Prospector Wiring Note |
 | --- | --- | --- | --- | --- | --- | --- |
 | TP_SDA | D20 | P0.29 | D4 | P0.04 | I2C SDA | Shared I2C data line |
-| TP_SCL | D15 | P1.13 | D5 | P0.05 | I2C SCL | Shared I2C clock line |
+| TP_SCL | D21 | P0.31 | D5 | P0.05 | I2C SCL | Shared I2C clock line |
 | TP_RST | D0 | P0.08 | D1 | P0.03 | Touch reset | Active low reset |
 | TP_IRQ | D8 | P1.04 | D0 | P0.02 | Touch interrupt | Active low interrupt |
 
@@ -253,7 +246,7 @@ APDS9960 Ambient Light Sensor (optional, needed for auto-brightness):
 | APDS9960 Pin | nice!nano Pin | nice!nano GPIO | XIAO Pin | XIAO GPIO | Function | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | INT | D2 | P0.17 | D2 | P0.28 | Interrupt | Active low with pull-up |
-| SCL | D15 | P1.13 | D5 | P0.05 | I2C SCL | Shared with touch SCL if touch is used |
+| SCL | D21 | P0.31 | D5 | P0.05 | I2C SCL | Shared with touch SCL if touch is used |
 | SDA | D20 | P0.29 | D4 | P0.04 | I2C SDA | Shared with touch SDA if touch is used |
 | VCC / VIN | VCC / 3V3 | - | 3V3 | - | Power | Use 3.3V |
 | GND | GND | - | GND | - | Ground | Common ground |

@@ -11,9 +11,8 @@
  *   D6  = P1.00   display RST
  *   D7  = P0.11   display CS
  *   D8  = P1.04   touch IRQ
- *   D15 = P1.13   I2C SCL
  *   D20 = P0.29   I2C SDA
- *   D21 = P0.31   unused
+ *   D21 = P0.31   I2C SCL
  *
  * Targets the Waveshare 1.69" ST7789V2 display (rb-wav-886 / rb-wav-887).
  */
@@ -65,7 +64,7 @@
 
     prospector_i2c_default: prospector_i2c_default {
         group1 {
-            psels = <NRF_PSEL(TWIM_SCL, 1, 13)>,   /* D15 */
+            psels = <NRF_PSEL(TWIM_SCL, 0, 31)>,   /* D21 */
                     <NRF_PSEL(TWIM_SDA, 0, 29)>;   /* D20 */
             bias-pull-up;
         };
@@ -73,7 +72,7 @@
 
     prospector_i2c_sleep: prospector_i2c_sleep {
         group1 {
-            psels = <NRF_PSEL(TWIM_SCL, 1, 13)>,
+            psels = <NRF_PSEL(TWIM_SCL, 0, 31)>,
                     <NRF_PSEL(TWIM_SDA, 0, 29)>;
             low-power-enable;
         };
