@@ -105,6 +105,9 @@ static void apply_endpoint_changed(enum zmk_transport transport) {
         zmk_widget_modifier_indicator_set_compact(true);
     } else {
         zmk_widget_modifier_indicator_set_compact(true);
+        /* Rescheduling alone leaves a timeout that has already expired waiting in the queue,
+         * where it would restore the modifier panel as soon as this returns. */
+        k_work_cancel_delayable(&profile_display_timeout_work);
         k_work_reschedule_for_queue(zmk_display_work_q(), &profile_display_timeout_work,
                                     PROFILE_DISPLAY_TIMEOUT);
     }
@@ -119,6 +122,7 @@ static void apply_profile_changed(uint8_t profile_index) {
     active_profile_index = profile_index;
 
     zmk_widget_modifier_indicator_set_compact(true);
+    k_work_cancel_delayable(&profile_display_timeout_work);
     k_work_reschedule_for_queue(zmk_display_work_q(), &profile_display_timeout_work,
                                 PROFILE_DISPLAY_TIMEOUT);
 
