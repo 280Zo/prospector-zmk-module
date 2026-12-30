@@ -21,6 +21,7 @@ static uint32_t latest_sequence;
 static uint8_t requested_target;
 static bool requested_auto;
 static int64_t expires_at;
+static bool brightness_hidden;
 static lv_obj_t *mode_row;
 static lv_obj_t *word_badge;
 static lv_obj_t *lock_badge;
@@ -258,7 +259,7 @@ static void toast_work_handler(struct k_work *work) {
         return;
     }
     int64_t now = k_uptime_get();
-    int64_t remaining = expires_at - now;
+    int64_t remaining = brightness_hidden ? 0 : expires_at - now;
     int64_t grace = chord_expires_at - now;
     int64_t theme_remaining = theme_expires_at - now;
     if (!chord_held && grace <= 0)
@@ -331,6 +332,16 @@ void prospector_brightness_toast_request(uint32_t sequence, uint8_t target, bool
     }
     if (initialized) {
         k_work_reschedule_for_queue(zmk_display_work_q(), &toast_work, K_MSEC(0));
+    }
+    k_mutex_unlock(&toast_lock);
+}
+
+void prospector_brightness_toast_set_hidden(bool hidden) {
+    k_mutex_lock(&toast_lock, K_FOREVER);
+    if (brightness_hidden != hidden) {
+        brightness_hidden = hidden;
+        if (zmk_display_is_initialized())
+            k_work_reschedule_for_queue(zmk_display_work_q(), &toast_work, K_MSEC(0));
     }
     k_mutex_unlock(&toast_lock);
 }

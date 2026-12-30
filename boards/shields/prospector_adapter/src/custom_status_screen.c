@@ -5,9 +5,7 @@
 #include <zmk/display.h>
 
 #include <prospector/display_pages.h>
-#if IS_ENABLED(CONFIG_PROSPECTOR_OPERATOR_SESSION_STATS)
 #include "brightness_toast.h"
-#endif
 #if IS_ENABLED(CONFIG_PROSPECTOR_MODIFIER_TOAST)
 #include <prospector/modifier_toast.h>
 #endif
@@ -132,6 +130,7 @@ static void apply_page(uint8_t page) {
 #endif
 
     active_page = page;
+    prospector_brightness_toast_set_hidden(page == PROSPECTOR_DISPLAY_PAGE_DIAGNOSTICS);
 #if IS_ENABLED(CONFIG_PROSPECTOR_OPERATOR_SESSION_STATS)
     prospector_modifier_row_set_status_visible(page == PROSPECTOR_DISPLAY_PAGE_STATUS &&
                                                !PROSPECTOR_AVATAR_OVERLAY_ONLY);

@@ -4,13 +4,12 @@ Use `tools/render_operator_status.py` to generate Operator status screen images
 for docs and visual checks.
 
 The script compiles the real Operator LVGL widget C files and converted LVGL
-fonts, injects configurable ZMK state through host stubs, captures the LVGL
-framebuffer, and writes a PNG.
+fonts, feeds them the ZMK state you choose through host stubs, and saves the
+LVGL framebuffer as a PNG.
 
 ## Dependency Cache
 
-External render dependencies stay out of the repo. The script looks for LVGL in
-this order:
+The script looks for LVGL in this order:
 
 ```text
 --lvgl-dir
@@ -24,7 +23,7 @@ ignored cache at `.render-cache/operator/`: it creates a local virtualenv,
 installs `west`, initializes a ZMK workspace, and runs `west update`. ZMK,
 Zephyr, and LVGL are not committed because `.render-cache/` is ignored.
 
-You can also prepare the cache explicitly:
+To prepare the cache ahead of time:
 
 ```sh
 python tools/render_operator_status.py --prepare-deps
@@ -57,10 +56,9 @@ output path
 
 `PNG scale` is an integer output multiplier. The firmware screen is 280x240
 pixels. `--scale 3` writes an 840x720 PNG with nearest-neighbor enlargement,
-which is easier to inspect in documentation without changing the rendered
-screen geometry.
+which is easier to read in documentation and keeps the screen geometry the same.
 
-The same state can also be rendered non-interactively:
+You can also pass the same state as options:
 
 ```sh
 python tools/render_operator_status.py \
@@ -77,8 +75,7 @@ python tools/render_operator_status.py \
   --output docs/images/operator.png
 ```
 
-The script defaults to that scenario, so this shorter command generates the
-same render:
+Those values are the defaults, so this shorter command makes the same image:
 
 ```sh
 python tools/render_operator_status.py

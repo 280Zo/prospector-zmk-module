@@ -15,6 +15,9 @@ void prospector_modifier_toast_request(const char *chord, bool caps_word, bool c
 /* Disconnect/profile invalidation must bypass ordinary release grace. */
 void prospector_modifier_toast_invalidate_chord(void);
 
+/* Diagnostics already lists the brightness, so its pop-up stays hidden there. */
+void prospector_brightness_toast_set_hidden(bool hidden);
+
 /* Theme name in the floating toast for 1.5 s on every page; a brightness change
  * replaces it. The name is copied. */
 void prospector_theme_toast_request(const char *name);
