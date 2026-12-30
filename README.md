@@ -48,16 +48,16 @@ manifest:
   remotes:
     - name: zmkfirmware
       url-base: https://github.com/zmkfirmware
-    - name: carrefinho                            # <--- add this
-      url-base: https://github.com/carrefinho     # <--- and this
+    - name: 280Zo                                 # <--- add this
+      url-base: https://github.com/280Zo          # <--- and this
   projects:
     - name: zmk
       remote: zmkfirmware
       revision: main
       import: app/west.yml
     - name: prospector-zmk-module                 # <--- and these
-      remote: carrefinho                          # <---
-      revision: feat/new-status-screens           # <---
+      remote: 280Zo                               # <---
+      revision: main                              # <---
   self:
     path: config
 ```
