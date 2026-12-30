@@ -2,7 +2,9 @@
 
 This is a [ZMK module](https://zmk.dev/docs/features/modules) that provides custom status screen support for the [Prospector](https://github.com/carrefinho/prospector) display dongle.
 
-![Four status screen layouts for Prospector](docs/images/status-screen-update-hero.png)
+<p align="center">
+  <a href="docs/screens-and-themes.md"><img src="docs/images/prospector-tour.png" width="480" alt="Prospector screen showing modifiers, Caps Word, brightness, and diagnostics"></a>
+</p>
 
 > [!IMPORTANT]
 > This branch is a work-in-progress and is only compatible with the Zephyr 4.1 version of ZMK (current main).
@@ -23,7 +25,6 @@ This is a [ZMK module](https://zmk.dev/docs/features/modules) that provides cust
 - [Configuration](#configuration)
 - [Troubleshooting](#troubleshooting)
 - [Known Issues](#known-issues)
-- [To-Do](#to-do)
 
 ## Features
 
@@ -73,6 +74,10 @@ include:
 For more information on ZMK Modules and building locally, see [the ZMK docs page on modules.](https://zmk.dev/docs/features/modules)
 
 ## Status Screens
+
+See [Screens & Themes](docs/screens-and-themes.md) for pictures of the home screen, color themes, diagnostics, and Keyboard Knight.
+
+![Four status screen layouts for Prospector](docs/images/status-screen-update-hero.png)
 
 Classic is used by default. To choose a different screen, add one of the following to your `.conf` file:
 
@@ -170,7 +175,7 @@ Enable the diagnostics page in your firmware `.conf` with:
 CONFIG_PROSPECTOR_ENABLE_DIAGNOSTICS_PAGE=y
 ```
 
-![Prospector diagnostics page](docs/images/diagnostics-page.png)
+<img src="docs/images/diagnostics-page.png" width="480" alt="Prospector diagnostics page">
 
 | Section | Description |
 | --- | --- |
@@ -374,10 +379,3 @@ CONFIG_LV_Z_VDB_SIZE=25
 
 - One peripheral may fail to register key presses after connecting to the dongle; reset the affected peripheral to fix. https://github.com/zmkfirmware/zmk/issues/3156
 - Operator, Radii: battery display only supports up to three peripherals
-
-## To-Do
-
-- Operator: per-profile BLE status
-- Radii: document and improve color theme customization
-- OS-specific modifier styles
-- Caps lock indication
