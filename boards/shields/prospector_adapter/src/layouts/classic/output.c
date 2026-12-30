@@ -53,10 +53,19 @@ static void set_output_visible(bool visible) {
     }
 }
 
+/* Every delay in this file runs on the display queue. Rescheduling alone only replaces a
+ * delay that is still counting: a handler whose delay has already expired may be waiting in
+ * the queue behind the work that restarts it, and would then run on top of the newer state.
+ * Cancelling first takes it out. */
+static void restart_delay(struct k_work_delayable *work, k_timeout_t delay) {
+    k_work_cancel_delayable(work);
+    k_work_reschedule_for_queue(zmk_display_work_q(), work, delay);
+}
+
 static void profile_display_timeout_handler(struct k_work *work) {
     if (active_transport != ZMK_TRANSPORT_BLE) {
         set_output_visible(false);
-        k_work_reschedule(&battery_bar_uncompact_work, BATTERY_BAR_DELAY);
+        restart_delay(&battery_bar_uncompact_work, BATTERY_BAR_DELAY);
     }
 }
 
@@ -139,53 +148,110 @@ static void profile_refresh_handler(struct k_work *work) {
     set_output_visible(true);
 }
 
-static int endpoint_changed_listener(const zmk_event_t *eh) {
-    const struct zmk_endpoint_changed *event = as_zmk_endpoint_changed(eh);
-    if (event) {
-        struct zmk_endpoint_instance selected = zmk_endpoint_get_selected();
-        active_transport = selected.transport;
+static void apply_endpoint_changed(enum zmk_transport transport) {
+    active_transport = transport;
 
-        k_work_cancel_delayable(&profile_refresh_work);
+    k_work_cancel_delayable(&profile_refresh_work);
 
-        if (active_transport == ZMK_TRANSPORT_BLE) {
-            k_work_cancel_delayable(&profile_display_timeout_work);
-            if (!output_visible) {
-                zmk_widget_battery_bar_set_compact(true);
-                k_work_reschedule(&output_fade_in_work, BATTERY_BAR_DELAY);
-            }
-        } else {
-            if (!output_visible) {
-                zmk_widget_battery_bar_set_compact(true);
-                k_work_reschedule(&output_fade_in_work, BATTERY_BAR_DELAY);
-            }
-            k_work_reschedule(&profile_display_timeout_work, PROFILE_DISPLAY_TIMEOUT);
+    if (active_transport == ZMK_TRANSPORT_BLE) {
+        k_work_cancel_delayable(&profile_display_timeout_work);
+        if (!output_visible) {
+            zmk_widget_battery_bar_set_compact(true);
+            restart_delay(&output_fade_in_work, BATTERY_BAR_DELAY);
         }
+    } else {
+        if (!output_visible) {
+            zmk_widget_battery_bar_set_compact(true);
+            restart_delay(&output_fade_in_work, BATTERY_BAR_DELAY);
+        }
+        restart_delay(&profile_display_timeout_work, PROFILE_DISPLAY_TIMEOUT);
+    }
 
+    struct zmk_widget_output *widget;
+    SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
+        update_output_widget(widget, active_profile_index);
+    }
+}
+
+static void apply_profile_changed(uint8_t profile_index) {
+    active_profile_index = profile_index;
+
+    if (output_visible) {
+        set_output_visible(false);
+        restart_delay(&profile_refresh_work, FADE_DURATION);
+    } else {
         struct zmk_widget_output *widget;
         SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
             update_output_widget(widget, active_profile_index);
         }
+        zmk_widget_battery_bar_set_compact(true);
+        restart_delay(&output_fade_in_work, BATTERY_BAR_DELAY);
+    }
+    restart_delay(&profile_display_timeout_work, PROFILE_DISPLAY_TIMEOUT);
+}
+
+/* ZMK raises these events on its own threads, but LVGL and the state above belong to the
+ * display queue. The listeners only record what they saw, and one work item applies it
+ * there. Each event keeps its own flag because the two are handled differently, and each
+ * reacts to what the other just did (a profile change starts a refresh that an endpoint
+ * change cancels), so they are applied in the order they arrived. */
+static struct {
+    enum zmk_transport transport;
+    uint8_t profile_index;
+    bool endpoint;
+    bool profile;
+    bool profile_first;
+} pending_events;
+static K_MUTEX_DEFINE(pending_events_lock);
+
+static void apply_pending_events(struct k_work *work) {
+    ARG_UNUSED(work);
+    k_mutex_lock(&pending_events_lock, K_FOREVER);
+    enum zmk_transport transport = pending_events.transport;
+    uint8_t profile_index = pending_events.profile_index;
+    bool endpoint = pending_events.endpoint;
+    bool profile = pending_events.profile;
+    bool profile_first = pending_events.profile_first;
+    pending_events.endpoint = false;
+    pending_events.profile = false;
+    k_mutex_unlock(&pending_events_lock);
+
+    if (profile && profile_first) {
+        apply_profile_changed(profile_index);
+    }
+    if (endpoint) {
+        apply_endpoint_changed(transport);
+    }
+    if (profile && !profile_first) {
+        apply_profile_changed(profile_index);
+    }
+}
+
+static K_WORK_DEFINE(output_events_work, apply_pending_events);
+
+static int endpoint_changed_listener(const zmk_event_t *eh) {
+    const struct zmk_endpoint_changed *event = as_zmk_endpoint_changed(eh);
+    if (zmk_display_is_initialized() && event) {
+        struct zmk_endpoint_instance selected = zmk_endpoint_get_selected();
+        k_mutex_lock(&pending_events_lock, K_FOREVER);
+        pending_events.transport = selected.transport;
+        pending_events.endpoint = true;
+        pending_events.profile_first = pending_events.profile;
+        k_mutex_unlock(&pending_events_lock);
+        k_work_submit_to_queue(zmk_display_work_q(), &output_events_work);
     }
     return ZMK_EV_EVENT_BUBBLE;
 }
 
 static int ble_active_profile_changed_listener(const zmk_event_t *eh) {
     const struct zmk_ble_active_profile_changed *event = as_zmk_ble_active_profile_changed(eh);
-    if (event) {
-        active_profile_index = event->index;
-
-        if (output_visible) {
-            set_output_visible(false);
-            k_work_reschedule(&profile_refresh_work, FADE_DURATION);
-        } else {
-            struct zmk_widget_output *widget;
-            SYS_SLIST_FOR_EACH_CONTAINER(&widgets, widget, node) {
-                update_output_widget(widget, active_profile_index);
-            }
-            zmk_widget_battery_bar_set_compact(true);
-            k_work_reschedule(&output_fade_in_work, BATTERY_BAR_DELAY);
-        }
-        k_work_reschedule(&profile_display_timeout_work, PROFILE_DISPLAY_TIMEOUT);
+    if (zmk_display_is_initialized() && event) {
+        k_mutex_lock(&pending_events_lock, K_FOREVER);
+        pending_events.profile_index = event->index;
+        pending_events.profile = true;
+        pending_events.profile_first = false;
+        k_mutex_unlock(&pending_events_lock);
+        k_work_submit_to_queue(zmk_display_work_q(), &output_events_work);
     }
     return ZMK_EV_EVENT_BUBBLE;
 }
