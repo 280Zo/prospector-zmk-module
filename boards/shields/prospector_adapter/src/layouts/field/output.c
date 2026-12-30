@@ -126,6 +126,9 @@ static void apply_endpoint_changed(enum zmk_transport transport) {
         if (!output_visible) {
             set_output_visible(true);
         }
+        /* Rescheduling alone leaves a timeout that has already expired waiting in the queue,
+         * where it would hide the output as soon as this returns. */
+        k_work_cancel_delayable(&profile_display_timeout_work);
         k_work_reschedule_for_queue(zmk_display_work_q(), &profile_display_timeout_work,
                                     PROFILE_DISPLAY_TIMEOUT);
     }
@@ -140,6 +143,7 @@ static void apply_profile_changed(uint8_t profile_index) {
     active_profile_index = profile_index;
 
     set_output_visible(true);
+    k_work_cancel_delayable(&profile_display_timeout_work);
     k_work_reschedule_for_queue(zmk_display_work_q(), &profile_display_timeout_work,
                                 PROFILE_DISPLAY_TIMEOUT);
 
