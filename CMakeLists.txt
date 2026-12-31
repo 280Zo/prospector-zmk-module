@@ -11,6 +11,10 @@ if(CONFIG_PROSPECTOR_POWER_STATUS AND CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
         zephyr_library_sources(src/events/peripheral_power_state_changed.c)
 endif()
 
+if(CONFIG_DT_HAS_ZMK_INPUT_PROCESSOR_USB_AWAKE_ENABLED)
+        target_sources(app PRIVATE src/input_processor_usb_awake.c)
+endif()
+
 add_subdirectory_ifdef(CONFIG_PROSPECTOR_APDS9960 drivers/sensor/apds9960)
 
 if(CONFIG_SHIELD_PROSPECTOR_ADAPTER)
