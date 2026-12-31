@@ -99,7 +99,7 @@ modifier frontend. The top row shows your average WPM on the left, a compact
 keycode-press count in the middle (`12.3K` at 12,345; the font has no lowercase, so
 `K` matches `M`; Diagnostics keeps `12.3k`) and your top WPM on the right. The thin bar
 below them shows key balance: its marker leans toward the half you have just been
-typing on and drifts back to center once a second. Presses that complete a combo
+typing on, then glides back toward the center. Presses that complete a combo
 count; a combo's internal re-sends of a press count once.
 
 Average and top WPM measure real typing:
