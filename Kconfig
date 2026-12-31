@@ -103,7 +103,7 @@ config PROSPECTOR_OPERATOR_CUSTOM_TEXT
 config PROSPECTOR_OPERATOR_CUSTOM_MUTED
     hex "Muted text"
     help
-      TOP WPM and KEY PRESS labels, balance centre tick, modifier separators; base for
+      AVG WPM, KEYS and TOP WPM labels, balance centre tick, modifier separators; base for
       inactive modifiers and layer dots.
 
 config PROSPECTOR_OPERATOR_CUSTOM_OUTLINE
@@ -119,7 +119,7 @@ config PROSPECTOR_OPERATOR_CUSTOM_ACCENT
 config PROSPECTOR_OPERATOR_CUSTOM_INFO
     hex "Info"
     help
-      TOP WPM and KEY PRESS values, held modifiers.
+      AVG WPM, KEYS and TOP WPM values, held modifiers.
 
 config PROSPECTOR_OPERATOR_CUSTOM_MARKER
     hex "Balance marker"
@@ -266,10 +266,9 @@ config PROSPECTOR_OPERATOR_SESSION_STATS
     bool "Operator session statistics and below-layer modifier row"
     depends on PROSPECTOR_STATUS_SCREEN_OPERATOR && PROSPECTOR_MODIFIER_TOAST
     select ZMK_WPM
-    select LV_FONT_MONTSERRAT_10
     select LV_FONT_MONTSERRAT_14
     help
-      Show boot-best WPM, compact key count and per-side press percentages above
+      Show average WPM, compact key count, top WPM and a key balance bar above
       the current WPM meter. Place persistent modifiers and one Caps mode slot
       below the layer line; Caps Lock takes precedence over Caps Word.
 

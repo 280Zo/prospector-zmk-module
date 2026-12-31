@@ -40,6 +40,7 @@ add_executable(operator_renderer
   ${PROSPECTOR_ROOT}/boards/shields/prospector_adapter/src/layouts/operator/layer_display.c
   ${PROSPECTOR_ROOT}/boards/shields/prospector_adapter/src/layouts/operator/battery_circles.c
   ${PROSPECTOR_ROOT}/boards/shields/prospector_adapter/src/layouts/operator/output.c
+  ${PROSPECTOR_ROOT}/boards/shields/prospector_adapter/src/fonts/FG_Medium_12.c
   ${PROSPECTOR_ROOT}/boards/shields/prospector_adapter/src/fonts/FG_Medium_20.c
   ${PROSPECTOR_ROOT}/boards/shields/prospector_adapter/src/fonts/FG_Medium_21.c
   ${PROSPECTOR_ROOT}/boards/shields/prospector_adapter/src/fonts/FG_Medium_26.c

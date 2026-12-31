@@ -15,7 +15,7 @@ static int behavior_prospector_top_reset_init(const struct device *dev) { return
 static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
                                      struct zmk_behavior_binding_event event) {
 #if IS_ENABLED(CONFIG_PROSPECTOR_OPERATOR_SESSION_STATS)
-    prospector_session_stats_reset_top_wpm();
+    prospector_session_stats_reset_wpm();
 #endif
     return ZMK_BEHAVIOR_OPAQUE;
 }

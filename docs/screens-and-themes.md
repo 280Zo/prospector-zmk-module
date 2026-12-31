@@ -8,7 +8,7 @@
 
 The Operator layout puts everything you need while typing on one screen:
 
-- **Top row:** your fastest typing speed since the dongle started, a left/right key balance bar, and a total key count
+- **Top row:** your average typing speed, a total key count, and your top speed. The thin bar underneath shows which hand is typing more
 - **Center:** a live typing speed meter and the active layer
 - **Middle row:** held modifiers, plus the other states shown below
 - **Bottom row:** battery level for each half, USB or Bluetooth output, and the selected Bluetooth profile. A half that's plugged into USB shows a plug icon instead of a number, like the right half above.

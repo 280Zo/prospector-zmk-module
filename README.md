@@ -95,14 +95,27 @@ Git-ignored cache.
 ### Operator session statistics
 
 Enable `CONFIG_PROSPECTOR_OPERATOR_SESSION_STATS=y` with the Operator layout and
-modifier frontend. The top row shows the highest raw WPM since dongle boot, a
-centered key-balance bar, and a compact keycode-press count (`12.3K` at 12,345;
-the large Operator font has no lowercase, so `K` matches `M`; the saturated value shows `999M`; Diagnostics keeps `12.3k` and
-`999M+`). The bar's marker leans toward the half you have just been typing on and
-drifts back to center once a second. Presses that complete a combo count; a combo's
-internal re-sends of a press count once. The small `TOP/WPM` and `KEY/PRESS`
-labels sit beside the larger numbers, vertically centered on them. The
-current-WPM meter and gray recent-peak marker are below them.
+modifier frontend. The top row shows your average WPM on the left, a compact
+keycode-press count in the middle (`12.3K` at 12,345; the font has no lowercase, so
+`K` matches `M`; Diagnostics keeps `12.3k`) and your top WPM on the right. The thin bar
+below them shows key balance: its marker leans toward the half you have just been
+typing on and drifts back to center once a second. Presses that complete a combo
+count; a combo's internal re-sends of a press count once.
+
+Average and top WPM measure real typing:
+
+- Each key you press counts as one character at most, so a combo or macro that types a
+  whole word adds only the keys you pressed.
+- Shortcuts, arrows and other non-text keys don't count. Backspace isn't a character, but
+  the time it takes counts.
+- A pause of more than 3 seconds ends a stretch of typing. Stretches shorter than 10
+  seconds are ignored, so both numbers show `0` until you've typed for 10 seconds.
+- The average covers all counted typing time since the last restart or reset. It keeps
+  running totals, so it uses the same small amount of memory after months.
+- Top WPM is your best 10 seconds in a row.
+
+The live WPM meter and its gray recent-peak marker sit below the top row and still show ZMK's
+raw speed.
 
 The modifier row sits below the layer line. Inactive configured modifiers are
 dim; active modifiers are cyan. Its single fixed-width Caps slot shows CAPS WORD,
@@ -114,7 +127,8 @@ modifiers show in a small pop-up instead. The Diagnostics page shows only modifi
 way, because it already lists the brightness.
 
 Statistics reset when the dongle restarts, not when a half disconnects, the page
-changes or the display sleeps. There is no key binding to reset them.
+changes or the display sleeps. To start the average and top WPM over from the keyboard, put
+a `zmk,behavior-prospector-top-reset` behavior on a key; the other counters stay.
 The balance follows reported LEFT/RIGHT identity, including late discovery; before
 any presses its marker sits at the center tick. The key count and balance live only
 on this screen; Diagnostics shows BALL, TYPOS and DROPS from the same telemetry.
@@ -181,7 +195,7 @@ CONFIG_PROSPECTOR_ENABLE_DIAGNOSTICS_PAGE=y
 | Section | Description |
 | --- | --- |
 | `BALL` | Distance the split trackball has rolled since the dongle started, including while scrolling: `12.4m`, then `12.3km` from 1 km and `123km` from 100 km. Computed from the peripheral's raw sensor motion (ahead of your input processors, so slow and scroll layers still count real travel) at `CONFIG_PROSPECTOR_BALL_CPI` (default 800), so it is approximate. Mouse-key movement is not counted. |
-| `TYPOS` | Backspace presses as a share of all key presses (the same total as the Operator `KEY/PRESS` count), to one decimal, for example `6.2%`; `--` before the first press. A held Backspace counts once. |
+| `TYPOS` | Backspace presses as a share of all key presses (the same total as the Operator `KEYS` count), to one decimal, for example `6.2%`; `--` before the first press. A held Backspace counts once. |
 | `DROPS` | Connection drops per half since startup, by side (`L0 R2`), capped at `9+`. A drop counts only if that half had a key press in the last 9 minutes, because each half's own 10-minute idle sleep disconnects exactly like a dropout. A half used only for trackball movement for over 9 minutes would therefore not count a real drop. Peripheral rows are labeled `L`/`R` when the halves report their side, otherwise `P1`/`P2` in pairing order. All three reset on reboot. |
 | `BRIGHT` | Current Prospector backlight brightness. `A 80%` means ambient-light auto mode; `M 80%` means manual or fixed mode. |
 | `ALS` | Last cached ambient light reading from the APDS9960 brightness sampler, shown in lux. Non-ALS builds, or builds with no valid sample yet, show `N/A`. |

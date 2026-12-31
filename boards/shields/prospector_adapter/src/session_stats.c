@@ -6,9 +6,7 @@
 #include <zephyr/kernel.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/keycode_state_changed.h>
-#if IS_ENABLED(CONFIG_ZMK_WPM)
-#include <zmk/events/wpm_state_changed.h>
-#endif
+#include <zmk/hid.h>
 
 #define SESSION_COUNT_MAX 999999999U
 /* Same pull/range as the Diagnostics key balance. */
@@ -28,9 +26,110 @@ void prospector_session_stats_get(struct prospector_session_stats *out) {
     k_mutex_unlock(&session_stats_lock);
 }
 
-void prospector_session_stats_reset_top_wpm(void) {
+/* Average and TOP WPM. Only seconds inside a run of typing count, and a run counts once it
+ * has lasted SPEED_WINDOW_S, so a short burst cannot move either number. TOP is the best
+ * SPEED_WINDOW_S seconds in a row. Each physical press covers one character at most, so
+ * combos and macros add no more than the keys that were pressed. */
+#define SPEED_WINDOW_S 10
+#define SPEED_PAUSE_MS 3000
+#define SPEED_PRESSES  8
+/* Longer than any hold-tap decision, which delays a letter until its key is let go. */
+#define SPEED_PRESS_EXPIRY_MS 500
+
+static struct {
+    int64_t presses[SPEED_PRESSES]; /* Not yet used by a character, oldest first. */
+    int64_t second_start, last_ms;
+    uint32_t total_chars, total_seconds;
+    uint8_t window[SPEED_WINDOW_S]; /* Characters in each of the run's last seconds. */
+    uint8_t press_count, window_next, window_seconds, second_chars;
+    bool running;
+} speed;
+
+static uint8_t speed_wpm(uint64_t chars, uint32_t seconds) {
+    uint64_t wpm = seconds == 0 ? 0 : (chars * 12U + seconds / 2U) / seconds;
+    return wpm > UINT8_MAX ? UINT8_MAX : (uint8_t)wpm;
+}
+
+static void speed_drop_oldest_press(void) {
+    speed.press_count--;
+    for (int i = 0; i < speed.press_count; i++)
+        speed.presses[i] = speed.presses[i + 1];
+}
+
+static void speed_note_press(int64_t now) {
+    if (speed.press_count == SPEED_PRESSES)
+        speed_drop_oldest_press();
+    speed.presses[speed.press_count++] = now;
+}
+
+static bool speed_use_press(int64_t now) {
+    while (speed.press_count > 0 && now - speed.presses[0] > SPEED_PRESS_EXPIRY_MS)
+        speed_drop_oldest_press();
+    if (speed.press_count == 0)
+        return false;
+    speed_drop_oldest_press();
+    return true;
+}
+
+static void speed_end_second(void) {
+    speed.window[speed.window_next] = speed.second_chars;
+    speed.window_next = (speed.window_next + 1) % SPEED_WINDOW_S;
+    bool counted = speed.window_seconds == SPEED_WINDOW_S;
+    if (!counted)
+        speed.window_seconds++;
+    if (speed.window_seconds == SPEED_WINDOW_S) {
+        uint32_t chars = 0;
+        for (int i = 0; i < SPEED_WINDOW_S; i++)
+            chars += speed.window[i];
+        speed.total_chars += counted ? speed.second_chars : chars;
+        speed.total_seconds += counted ? 1 : SPEED_WINDOW_S;
+        uint8_t wpm = speed_wpm(chars, SPEED_WINDOW_S);
+        if (wpm > session_stats.top_wpm)
+            session_stats.top_wpm = wpm;
+        session_stats.avg_wpm = speed_wpm(speed.total_chars, speed.total_seconds);
+    }
+    speed.second_chars = 0;
+    speed.second_start += 1000;
+}
+
+static void speed_note_key(int64_t now, bool character) {
+    if (!speed.running || now - speed.last_ms > SPEED_PAUSE_MS) {
+        speed.running = character;
+        speed.second_start = now;
+        speed.window_next = speed.window_seconds = speed.second_chars = 0;
+    }
+    if (!speed.running)
+        return;
+    while (now - speed.second_start >= 1000)
+        speed_end_second();
+    speed.last_ms = now;
+    if (character && speed.second_chars < UINT8_MAX)
+        speed.second_chars++;
+}
+
+/* Letters, digits, punctuation, Space, Enter and the keypad, outside shortcuts. */
+static bool speed_is_character(const struct zmk_keycode_state_changed *ev) {
+    if (ev->usage_page != HID_USAGE_KEY)
+        return false;
+    uint8_t mods = zmk_hid_get_explicit_mods() | ev->explicit_modifiers | ev->implicit_modifiers;
+    /* Right Alt is left out: on many layouts it types letters. */
+    if (mods & (MOD_LCTL | MOD_RCTL | MOD_LGUI | MOD_RGUI | MOD_LALT))
+        return false;
+    uint32_t key = ev->keycode;
+    return (key >= HID_USAGE_KEY_KEYBOARD_A && key <= HID_USAGE_KEY_KEYBOARD_RETURN_ENTER) ||
+           (key >= HID_USAGE_KEY_KEYBOARD_SPACEBAR &&
+            key <= HID_USAGE_KEY_KEYBOARD_SLASH_AND_QUESTION_MARK) ||
+           (key >= HID_USAGE_KEY_KEYPAD_SLASH && key <= HID_USAGE_KEY_KEYPAD_PERIOD_AND_DELETE) ||
+           key == HID_USAGE_KEY_KEYBOARD_NON_US_BACKSLASH_AND_PIPE;
+}
+
+void prospector_session_stats_reset_wpm(void) {
     k_mutex_lock(&session_stats_lock, K_FOREVER);
+    session_stats.avg_wpm = 0;
     session_stats.top_wpm = 0;
+    speed.total_chars = 0;
+    speed.total_seconds = 0;
+    speed.running = false;
     k_mutex_unlock(&session_stats_lock);
 }
 
@@ -153,6 +252,11 @@ static int session_keycode_listener(const zmk_event_t *eh) {
             session_stats.key_count++;
         if (backspace && session_stats.backspace_count < SESSION_COUNT_MAX)
             session_stats.backspace_count++;
+        int64_t now = k_uptime_get();
+        bool pressed = speed_use_press(now);
+        bool character = pressed && speed_is_character(ev);
+        if (character || backspace)
+            speed_note_key(now, character);
         k_mutex_unlock(&session_stats_lock);
     }
     return ZMK_EV_EVENT_BUBBLE;
@@ -173,8 +277,6 @@ static void tug_decay_handler(struct k_work *work);
 K_WORK_DELAYABLE_DEFINE(tug_decay_work, tug_decay_handler);
 
 void prospector_session_stats_note_press(uint8_t source, uint32_t position, int64_t timestamp) {
-    if (source >= 2)
-        return;
     k_mutex_lock(&session_stats_lock, K_FOREVER);
     for (int i = 0; i < RECENT_PRESSES; i++) {
         if (recent_presses[i].used && recent_presses[i].source == source &&
@@ -188,6 +290,12 @@ void prospector_session_stats_note_press(uint8_t source, uint32_t position, int6
     recent_presses[recent_press_next].source = source;
     recent_presses[recent_press_next].used = true;
     recent_press_next = (recent_press_next + 1) % RECENT_PRESSES;
+    speed_note_press(k_uptime_get());
+    /* Keys on the dongle's own board belong to neither half. */
+    if (source >= 2) {
+        k_mutex_unlock(&session_stats_lock);
+        return;
+    }
     if (session_stats.source_presses[source] < SESSION_COUNT_MAX)
         session_stats.source_presses[source]++;
     session_stats.last_press_ms[source] = timestamp;
@@ -215,23 +323,5 @@ static void tug_decay_handler(struct k_work *work) {
         k_work_schedule(&tug_decay_work, K_SECONDS(1));
 }
 
-#if IS_ENABLED(CONFIG_ZMK_WPM)
-static int session_wpm_listener(const zmk_event_t *eh) {
-    const struct zmk_wpm_state_changed *ev = as_zmk_wpm_state_changed(eh);
-    if (ev != NULL && ev->state >= 0) {
-        uint8_t value = ev->state > UINT8_MAX ? UINT8_MAX : (uint8_t)ev->state;
-        k_mutex_lock(&session_stats_lock, K_FOREVER);
-        if (value > session_stats.top_wpm)
-            session_stats.top_wpm = value;
-        k_mutex_unlock(&session_stats_lock);
-    }
-    return ZMK_EV_EVENT_BUBBLE;
-}
-#endif
-
 ZMK_LISTENER(prospector_session_key_count, session_keycode_listener);
 ZMK_SUBSCRIPTION(prospector_session_key_count, zmk_keycode_state_changed);
-#if IS_ENABLED(CONFIG_ZMK_WPM)
-ZMK_LISTENER(prospector_session_wpm, session_wpm_listener);
-ZMK_SUBSCRIPTION(prospector_session_wpm, zmk_wpm_state_changed);
-#endif

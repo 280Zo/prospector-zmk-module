@@ -7,6 +7,8 @@
 struct prospector_session_stats {
     uint32_t key_count;
     uint32_t source_presses[2];
+    /* Typing speed: average and best 10 seconds since boot or the last reset. */
+    uint8_t avg_wpm;
     uint8_t top_wpm;
     /* Recent-typing lean, -18..18 like Diagnostics; negative = source 0. */
     int8_t tug;
@@ -20,8 +22,8 @@ struct prospector_session_stats {
 
 /* Boot-local counters, independent of display construction and visibility. */
 void prospector_session_stats_get(struct prospector_session_stats *out);
-/* Clear only TOP; subsequent WPM events establish a new maximum. */
-void prospector_session_stats_reset_top_wpm(void);
+/* Start the average and TOP WPM over; the other counters stay. */
+void prospector_session_stats_reset_wpm(void);
 void prospector_session_stats_format_count(uint32_t count, char *out, size_t size);
 /* Physical press from a split source; repeats of the same event are ignored. */
 void prospector_session_stats_note_press(uint8_t source, uint32_t position, int64_t timestamp);

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <zmk/hid.h>
 
 lv_obj_t *prospector_diagnostics_page_create(lv_obj_t *parent);
 void prospector_diagnostics_page_render_seed(void);
@@ -15,6 +16,7 @@ uint32_t custom_tick_get(void) {
     return ticks;
 }
 
+zmk_mod_flags_t zmk_hid_get_explicit_mods(void) { return 0; }
 int64_t k_uptime_get(void) {
     return uptime_ms;
 }
