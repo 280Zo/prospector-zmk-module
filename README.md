@@ -121,7 +121,8 @@ CONFIG_PROSPECTOR_OPERATOR_SESSION_STATS=y
 | `TOP WPM` | Your fastest 10 seconds |
 | Thin bar under the numbers | Which hand is typing more. The marker drifts back to the center when you stop |
 | Large meter | Your speed right now |
-| Row under the layer line | Held modifiers, Caps Word and Caps Lock. Brightness shows here for a moment when you change it |
+| Row of dashes | One dash for each layer. The bright one is the active layer |
+| Row under the dashes | Held modifiers, Caps Word and Caps Lock. Brightness shows here for a moment when you change it |
 
 The numbers start over when the dongle restarts. A [key](#keyboard-controls) can reset the average and top speed.
 
@@ -209,7 +210,7 @@ CONFIG_PROSPECTOR_ENABLE_AVATAR_PAGE=y
 
 ### Hidden Extra
 
-This needs Keyboard Knight too.
+He isn't the only one in there. If you get restless and flip through the pages fast enough, you won't be let down.
 
 ```ini
 CONFIG_PROSPECTOR_ENABLE_AVATAR_PAGE=y
@@ -250,9 +251,7 @@ Then put any of these on a key:
 
 ## Split Keyboards
 
-The battery levels appear in the order the halves were paired. After flashing the dongle, pair the left half first, then the right. With more than two, pair them from left to right.
-
-With the Operator layout, the halves can report their side instead, and then the order doesn't matter. This also shows a plug icon when a half is connected to USB. Add this to the dongle and both halves:
+With the Operator layout, each half can tell the dongle which side it is, so you can pair them in any order. This also shows a plug icon when a half is connected to USB. Add this to the dongle and both halves:
 
 ```ini
 CONFIG_PROSPECTOR_POWER_STATUS=y
