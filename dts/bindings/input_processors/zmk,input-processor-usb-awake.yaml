@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+
+description: |
+  Drops pointer movement while the USB host is asleep, so only key presses wake it. Put it
+  first in a listener's input-processors, and first in each layer override.
+
+compatible: "zmk,input-processor-usb-awake"
+
+include: ip_zero_param.yaml

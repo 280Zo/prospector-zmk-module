@@ -9,6 +9,24 @@
          #binding-cells = <2>;
          display-name = "Prospector Brightness";
       };
+
+      /omit-if-no-ref/ pdp: prospector_display_page {
+         compatible = "zmk,behavior-prospector-display-page";
+         #binding-cells = <1>;
+         display-name = "Prospector Display Page";
+      };
+
+      /omit-if-no-ref/ pth: prospector_theme {
+         compatible = "zmk,behavior-prospector-theme";
+         #binding-cells = <1>;
+         display-name = "Prospector Theme";
+      };
+
+      /omit-if-no-ref/ ptr: prospector_top_reset {
+         compatible = "zmk,behavior-prospector-top-reset";
+         #binding-cells = <0>;
+         display-name = "Reset TOP WPM";
+      };
    };
 
    prospector_green_theme: prospector_green_theme {
